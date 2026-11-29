@@ -1,7 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+import logging
 import os
 import subprocess
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 _PACMAN_ENV = {**os.environ, "LC_ALL": "C"}
 
@@ -145,7 +148,7 @@ def _batch_get_descriptions(names, installed):
             ).decode()
             _parse_desc_batch(output, descs)
         except Exception:
-            pass
+            logger.exception("failed to query package data")
 
     return descs
 
@@ -263,7 +266,7 @@ def get_dkms_status():
                     }
                 )
     except Exception:
-        pass
+        logger.exception("failed to parse system data")
     return dkms_map
 
 
@@ -288,7 +291,7 @@ def get_default_boot_kernel():
                     val = line.split("=", 1)[1].strip("\"': ")
                     return val
     except Exception:
-        pass
+        logger.exception("failed to parse system data")
     return ""
 
 
@@ -332,7 +335,7 @@ def get_kernel_details(kernel_info):
                 elif line.startswith("Build Date "):
                     details["build_date"] = line.split(":", 1)[1].strip()
         except Exception:
-            pass
+            logger.exception("failed to query package data")
 
         # Find module directory
         try:
@@ -355,7 +358,7 @@ def get_kernel_details(kernel_info):
                             details["modules_size"] = du_out.split()[0]
                             break
         except Exception:
-            pass
+            logger.exception("failed to query package data")
 
     # Read current cmdline if active
     cmdline_file = Path("/proc/cmdline")
@@ -397,5 +400,5 @@ def get_orphaned_modules(installed_kernels):
                         }
                     )
     except Exception:
-        pass
+        logger.exception("failed to parse system data")
     return orphans
