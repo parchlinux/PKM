@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+import logging
 import subprocess
 import threading
 
@@ -19,6 +20,8 @@ from .kernels import (
 )
 from .orphan_cleaner_dialog import OrphanCleanerDialog
 from .terminal_dialog import TerminalDialog
+
+logger = logging.getLogger(__name__)
 
 
 class MainWindow(Adw.ApplicationWindow):
@@ -336,14 +339,15 @@ class MainWindow(Adw.ApplicationWindow):
         res = []
         for k in kernels:
             # Category filter
-            if self.active_filter == "installed" and not k.installed:
-                continue
-            elif self.active_filter == "available" and k.installed:
-                continue
-            elif self.active_filter == "lts" and "lts" not in k.name.lower():
-                continue
-            elif self.active_filter == "performance" and not (
-                "zen" in k.name.lower() or "rt" in k.name.lower()
+            if (
+                self.active_filter == "installed"
+                and not k.installed
+                or self.active_filter == "available"
+                and k.installed
+                or self.active_filter == "lts"
+                and "lts" not in k.name.lower()
+                or self.active_filter == "performance"
+                and not ("zen" in k.name.lower() or "rt" in k.name.lower())
             ):
                 continue
 
@@ -630,7 +634,7 @@ class MainWindow(Adw.ApplicationWindow):
             about.set_release_notes(release_notes)
             about.set_release_notes_version("1.1.0")
         except Exception:
-            pass
+            logger.exception("failed to set release notes")
 
         about.present(self)
 

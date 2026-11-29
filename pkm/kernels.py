@@ -115,7 +115,7 @@ def _get_pkgbase_kernels():
                         name = pkgbase_file.read_text().strip()
                         if name.startswith("linux"):
                             kernels.add(name)
-    except (OSError, IOError):
+    except OSError:
         pass
     return kernels
 

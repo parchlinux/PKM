@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+import logging
+
 import gi
 
 gi.require_version("Gtk", "4.0")
@@ -8,6 +10,8 @@ from gi.repository import Adw, GLib, Gtk, Vte
 
 from .i18n import _
 from .kernels import get_orphaned_modules
+
+logger = logging.getLogger(__name__)
 
 
 class OrphanCleanerDialog(Adw.Window):
@@ -143,7 +147,7 @@ class OrphanCleanerDialog(Adw.Window):
                 if pid:
                     GLib.child_watch_add(GLib.PRIORITY_DEFAULT, pid, on_exit)
             except Exception:
-                pass
+                logger.exception("failed to watch child process")
 
         pty.spawn_async(
             None,

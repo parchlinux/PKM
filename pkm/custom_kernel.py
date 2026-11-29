@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+import shlex
 import subprocess
 from pathlib import Path
 
@@ -148,9 +149,6 @@ def check_build_dependencies():
     return missing
 
 
-import shlex
-
-
 def create_build_script(
     source_dir, config_file=None, localversion="", bootloader="auto", preset=None
 ):
@@ -222,8 +220,14 @@ def create_build_script(
         script_lines.extend(
             [
                 "",
-                f'sed -i "s/CONFIG_LOCALVERSION=.*/CONFIG_LOCALVERSION=\\"-{clean_localver}\\"/" .config 2>/dev/null || true',
-                f'grep -q "CONFIG_LOCALVERSION=" .config || echo "CONFIG_LOCALVERSION=\\"-{clean_localver}\\"" >> .config',
+                (
+                    f'sed -i "s/CONFIG_LOCALVERSION=.*/'
+                    f'CONFIG_LOCALVERSION=\\"-{clean_localver}\\"/" .config 2>/dev/null || true'
+                ),
+                (
+                    f'grep -q "CONFIG_LOCALVERSION=" .config || '
+                    f'echo "CONFIG_LOCALVERSION=\\"-{clean_localver}\\"" >> .config'
+                ),
             ]
         )
 
