@@ -89,7 +89,7 @@ def _is_kernel_candidate(name):
         return False
 
     # Exclude companion packages
-    if name.endswith("-headers") or name.endswith("-docs"):
+    if name.endswith(("-headers", "-docs")):
         return False
 
     # Exclude firmware and DKMS modules
