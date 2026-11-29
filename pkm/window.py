@@ -1,48 +1,45 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import subprocess
 import threading
-from pathlib import Path
 
 import gi
-gi.require_version('Gtk', '4.0')
-gi.require_version('Adw', '1')
-from gi.repository import Gtk, Adw, GLib, Gio, Pango
 
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gio, GLib, Gtk
+
+from .custom_kernel_dialog import CustomKernelDialog
+from .i18n import _
+from .kernel_details_dialog import KernelDetailsDialog
 from .kernels import (
     discover_kernels,
     get_active_kernel_pkg,
     get_active_kernel_version,
     get_default_boot_kernel,
 )
-from .terminal_dialog import TerminalDialog
-from .custom_kernel_dialog import CustomKernelDialog
-from .kernel_details_dialog import KernelDetailsDialog
 from .orphan_cleaner_dialog import OrphanCleanerDialog
-
-
-from .i18n import _
-
+from .terminal_dialog import TerminalDialog
 
 
 class MainWindow(Adw.ApplicationWindow):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
 
-        self.set_title(_('Parch Kernel Manager'))
+        self.set_title(_("Parch Kernel Manager"))
         self.set_default_size(1050, 780)
 
         self.kernels = []
-        self.active_kernel_pkg = ''
-        self.active_kernel_version = ''
-        self.default_boot_kernel = ''
-        self.search_query = ''
-        self.active_filter = 'all'
+        self.active_kernel_pkg = ""
+        self.active_kernel_version = ""
+        self.default_boot_kernel = ""
+        self.search_query = ""
+        self.active_filter = "all"
         self.operation_in_progress = False
         self._force_close = False
         self._scrolled_window = None
         self.status_page = None
 
-        self.connect('close-request', self.on_close_request)
+        self.connect("close-request", self.on_close_request)
 
         self.setup_ui()
         self.load_kernels()
@@ -53,40 +50,40 @@ class MainWindow(Adw.ApplicationWindow):
         toolbar_view = Adw.ToolbarView()
 
         header = Adw.HeaderBar()
-        
+
         # Window Title
-        win_title = Adw.WindowTitle.new(_('Parch Kernel Manager'), _('v1.1.0'))
+        win_title = Adw.WindowTitle.new(_("Parch Kernel Manager"), _("v1.1.0"))
         header.set_title_widget(win_title)
 
         compile_btn = Gtk.Button()
-        compile_btn.set_icon_name('document-edit-symbolic')
-        compile_btn.set_tooltip_text(_('Compile Custom Kernel'))
-        compile_btn.connect('clicked', self.on_compile_custom)
+        compile_btn.set_icon_name("document-edit-symbolic")
+        compile_btn.set_tooltip_text(_("Compile Custom Kernel"))
+        compile_btn.connect("clicked", self.on_compile_custom)
         header.pack_start(compile_btn)
 
         clean_btn = Gtk.Button()
-        clean_btn.set_icon_name('edit-clear-symbolic')
-        clean_btn.set_tooltip_text(_('Clean Orphaned Modules'))
-        clean_btn.connect('clicked', self.on_clean_orphans)
+        clean_btn.set_icon_name("edit-clear-symbolic")
+        clean_btn.set_tooltip_text(_("Clean Orphaned Modules"))
+        clean_btn.connect("clicked", self.on_clean_orphans)
         header.pack_start(clean_btn)
 
         refresh_btn = Gtk.Button()
-        refresh_btn.set_icon_name('view-refresh-symbolic')
-        refresh_btn.set_tooltip_text(_('Refresh Kernel List'))
-        refresh_btn.connect('clicked', self.on_refresh)
+        refresh_btn.set_icon_name("view-refresh-symbolic")
+        refresh_btn.set_tooltip_text(_("Refresh Kernel List"))
+        refresh_btn.connect("clicked", self.on_refresh)
         header.pack_start(refresh_btn)
 
         menu_btn = Gtk.MenuButton()
-        menu_btn.set_icon_name('open-menu-symbolic')
+        menu_btn.set_icon_name("open-menu-symbolic")
         menu = Gio.Menu()
-        menu.append(_('Clean Orphaned Modules'), 'win.clean_orphans')
-        menu.append(_('About Kernel Manager'), 'app.about')
+        menu.append(_("Clean Orphaned Modules"), "win.clean_orphans")
+        menu.append(_("About Kernel Manager"), "app.about")
         menu_btn.set_menu_model(menu)
         menu_btn.set_primary(True)
         header.pack_end(menu_btn)
 
-        action = Gio.SimpleAction.new('clean_orphans', None)
-        action.connect('activate', lambda *a: self.on_clean_orphans(None))
+        action = Gio.SimpleAction.new("clean_orphans", None)
+        action.connect("activate", lambda *a: self.on_clean_orphans(None))
         self.add_action(action)
 
         toolbar_view.add_top_bar(header)
@@ -102,18 +99,20 @@ class MainWindow(Adw.ApplicationWindow):
         box.set_spacing(24)
         box.set_halign(Gtk.Align.CENTER)
         box.set_valign(Gtk.Align.CENTER)
-        
+
         spinner = Gtk.Spinner()
         spinner.set_size_request(64, 64)
         spinner.start()
         box.append(spinner)
-        
+
         title = Gtk.Label()
-        title.set_markup('<span size="x-large" weight="bold">Discovering Kernels</span>')
+        title.set_markup(
+            '<span size="x-large" weight="bold">Discovering Kernels</span>'
+        )
         box.append(title)
-        
-        subtitle = Gtk.Label(label=_('Scanning repositories and installed packages'))
-        subtitle.add_css_class('dim-label')
+
+        subtitle = Gtk.Label(label=_("Scanning repositories and installed packages"))
+        subtitle.add_css_class("dim-label")
         box.append(subtitle)
 
         return box
@@ -151,22 +150,24 @@ class MainWindow(Adw.ApplicationWindow):
             box.set_valign(Gtk.Align.CENTER)
             box.set_margin_top(48)
             box.set_margin_bottom(48)
-            
-            error_icon = Gtk.Image.new_from_icon_name('dialog-error-symbolic')
+
+            error_icon = Gtk.Image.new_from_icon_name("dialog-error-symbolic")
             error_icon.set_pixel_size(64)
-            error_icon.add_css_class('error')
+            error_icon.add_css_class("error")
             box.append(error_icon)
-            
+
             title = Gtk.Label()
-            title.set_markup('<span size="x-large" weight="bold">Could Not Load Kernels</span>')
+            title.set_markup(
+                '<span size="x-large" weight="bold">Could Not Load Kernels</span>'
+            )
             box.append(title)
-            
+
             desc = Gtk.Label(label=str(error))
-            desc.add_css_class('dim-label')
+            desc.add_css_class("dim-label")
             desc.set_wrap(True)
             desc.set_max_width_chars(50)
             box.append(desc)
-            
+
             toolbar_view.set_content(box)
 
     def create_main_content(self):
@@ -201,18 +202,18 @@ class MainWindow(Adw.ApplicationWindow):
     def _create_banner(self):
         group = Adw.PreferencesGroup()
         row = Adw.ActionRow()
-        row.set_title(_('Currently Booted Kernel'))
+        row.set_title(_("Currently Booted Kernel"))
         if self.active_kernel_pkg:
-            row.set_subtitle(f'{self.active_kernel_pkg} ({self.active_kernel_version})')
+            row.set_subtitle(f"{self.active_kernel_pkg} ({self.active_kernel_version})")
         else:
             row.set_subtitle(self.active_kernel_version)
 
-        icon = Gtk.Image.new_from_icon_name('emblem-default-symbolic')
+        icon = Gtk.Image.new_from_icon_name("emblem-default-symbolic")
         icon.set_pixel_size(24)
         row.add_prefix(icon)
 
-        badge = Gtk.Label(label=_('Running'))
-        badge.add_css_class('accent')
+        badge = Gtk.Label(label=_("Running"))
+        badge.add_css_class("accent")
         row.add_suffix(badge)
 
         group.add(row)
@@ -224,9 +225,11 @@ class MainWindow(Adw.ApplicationWindow):
 
         # Search Bar
         search_entry = Gtk.SearchEntry()
-        search_entry.set_placeholder_text(_('Search kernel packages by name, version, or description...'))
+        search_entry.set_placeholder_text(
+            _("Search kernel packages by name, version, or description...")
+        )
         search_entry.set_text(self.search_query)
-        search_entry.connect('search-changed', self._on_search_changed)
+        search_entry.connect("search-changed", self._on_search_changed)
         box.append(search_entry)
 
         # Filter buttons box
@@ -235,19 +238,19 @@ class MainWindow(Adw.ApplicationWindow):
         filter_box.set_halign(Gtk.Align.START)
 
         filters = [
-            ('all', _('All')),
-            ('installed', _('Installed')),
-            ('available', _('Available')),
-            ('lts', _('LTS')),
-            ('performance', _('Zen / RT')),
+            ("all", _("All")),
+            ("installed", _("Installed")),
+            ("available", _("Available")),
+            ("lts", _("LTS")),
+            ("performance", _("Zen / RT")),
         ]
 
         for fid, flabel in filters:
             btn = Gtk.ToggleButton(label=flabel)
             if self.active_filter == fid:
                 btn.set_active(True)
-                btn.add_css_class('suggested-action')
-            btn.connect('toggled', self._on_filter_toggled, fid)
+                btn.add_css_class("suggested-action")
+            btn.connect("toggled", self._on_filter_toggled, fid)
             filter_box.append(btn)
 
         box.append(filter_box)
@@ -274,19 +277,23 @@ class MainWindow(Adw.ApplicationWindow):
             empty_box.set_halign(Gtk.Align.CENTER)
             empty_box.set_valign(Gtk.Align.CENTER)
             empty_box.set_margin_top(36)
-            
-            icon = Gtk.Image.new_from_icon_name('system-search-symbolic')
+
+            icon = Gtk.Image.new_from_icon_name("system-search-symbolic")
             icon.set_pixel_size(56)
             empty_box.append(icon)
-            
+
             title = Gtk.Label()
-            title.set_markup('<span size="large" weight="bold">No Kernels Match Your Filter</span>')
+            title.set_markup(
+                '<span size="large" weight="bold">No Kernels Match Your Filter</span>'
+            )
             empty_box.append(title)
-            
-            desc = Gtk.Label(label=_('Try adjusting your search term or filter category'))
-            desc.add_css_class('dim-label')
+
+            desc = Gtk.Label(
+                label=_("Try adjusting your search term or filter category")
+            )
+            desc.add_css_class("dim-label")
             empty_box.append(desc)
-            
+
             return empty_box
 
         installed_kernels = [k for k in filtered if k.installed]
@@ -294,7 +301,9 @@ class MainWindow(Adw.ApplicationWindow):
 
         if installed_kernels:
             installed_label = Gtk.Label()
-            installed_label.set_markup('<span size="large" weight="bold">Installed Kernels</span>')
+            installed_label.set_markup(
+                '<span size="large" weight="bold">Installed Kernels</span>'
+            )
             installed_label.set_halign(Gtk.Align.START)
             installed_label.set_margin_start(4)
             installed_label.set_margin_bottom(8)
@@ -307,7 +316,9 @@ class MainWindow(Adw.ApplicationWindow):
 
         if available_kernels:
             available_label = Gtk.Label()
-            available_label.set_markup('<span size="large" weight="bold">Available Kernels</span>')
+            available_label.set_markup(
+                '<span size="large" weight="bold">Available Kernels</span>'
+            )
             available_label.set_halign(Gtk.Align.START)
             available_label.set_margin_start(4)
             available_label.set_margin_top(12 if installed_kernels else 0)
@@ -325,22 +336,24 @@ class MainWindow(Adw.ApplicationWindow):
         res = []
         for k in kernels:
             # Category filter
-            if self.active_filter == 'installed' and not k.installed:
+            if self.active_filter == "installed" and not k.installed:
                 continue
-            elif self.active_filter == 'available' and k.installed:
+            elif self.active_filter == "available" and k.installed:
                 continue
-            elif self.active_filter == 'lts' and 'lts' not in k.name.lower():
+            elif self.active_filter == "lts" and "lts" not in k.name.lower():
                 continue
-            elif self.active_filter == 'performance' and not ('zen' in k.name.lower() or 'rt' in k.name.lower()):
+            elif self.active_filter == "performance" and not (
+                "zen" in k.name.lower() or "rt" in k.name.lower()
+            ):
                 continue
 
             # Search query
             if self.search_query:
                 q = self.search_query
                 match = (
-                    q in k.name.lower() or
-                    q in k.version.lower() or
-                    q in k.description.lower()
+                    q in k.name.lower()
+                    or q in k.version.lower()
+                    or q in k.description.lower()
                 )
                 if not match:
                     continue
@@ -351,19 +364,22 @@ class MainWindow(Adw.ApplicationWindow):
     def _create_kernel_row(self, kernel):
         row = Adw.ActionRow()
         row.set_title(kernel.name)
-        
+
         if kernel.description:
-            row.set_subtitle(f'{kernel.description} • {kernel.version}')
+            row.set_subtitle(f"{kernel.description} • {kernel.version}")
         else:
             row.set_subtitle(kernel.version)
 
         is_active = kernel.name == self.active_kernel_pkg
-        is_default = self.default_boot_kernel and (kernel.name in self.default_boot_kernel or self.default_boot_kernel in kernel.name)
-        
+        is_default = self.default_boot_kernel and (
+            kernel.name in self.default_boot_kernel
+            or self.default_boot_kernel in kernel.name
+        )
+
         if is_active:
-            icon = Gtk.Image.new_from_icon_name('emblem-ok-symbolic')
+            icon = Gtk.Image.new_from_icon_name("emblem-ok-symbolic")
         else:
-            icon = Gtk.Image.new_from_icon_name('drive-harddisk-symbolic')
+            icon = Gtk.Image.new_from_icon_name("drive-harddisk-symbolic")
         icon.set_pixel_size(24)
         row.add_prefix(icon)
 
@@ -372,62 +388,66 @@ class MainWindow(Adw.ApplicationWindow):
         suffix_box.set_valign(Gtk.Align.CENTER)
 
         if is_active:
-            badge = Gtk.Label(label=_('Active'))
-            badge.add_css_class('accent')
+            badge = Gtk.Label(label=_("Active"))
+            badge.add_css_class("accent")
             suffix_box.append(badge)
 
         if is_default:
-            badge = Gtk.Label(label=_('Default'))
-            badge.add_css_class('dim-label')
+            badge = Gtk.Label(label=_("Default"))
+            badge.add_css_class("dim-label")
             suffix_box.append(badge)
 
         # Details button
         details_btn = Gtk.Button()
-        details_btn.set_icon_name('dialog-information-symbolic')
-        details_btn.set_tooltip_text(_('View Details'))
-        details_btn.add_css_class('flat')
-        details_btn.connect('clicked', lambda b: self._show_kernel_details(kernel, is_active, is_default))
+        details_btn.set_icon_name("dialog-information-symbolic")
+        details_btn.set_tooltip_text(_("View Details"))
+        details_btn.add_css_class("flat")
+        details_btn.connect(
+            "clicked",
+            lambda b: self._show_kernel_details(kernel, is_active, is_default),
+        )
         suffix_box.append(details_btn)
-
 
         if kernel.installed:
             installed_count = sum(1 for k in self.kernels if k.installed)
             if not is_active and installed_count > 1:
-                btn = Gtk.Button(label=_('Remove'))
-                btn.add_css_class('destructive-action')
+                btn = Gtk.Button(label=_("Remove"))
+                btn.add_css_class("destructive-action")
                 btn.set_valign(Gtk.Align.CENTER)
-                btn.connect('clicked', self.on_remove_kernel, kernel)
+                btn.connect("clicked", self.on_remove_kernel, kernel)
                 suffix_box.append(btn)
         else:
-            btn = Gtk.Button(label=_('Install'))
-            btn.add_css_class('suggested-action')
+            btn = Gtk.Button(label=_("Install"))
+            btn.add_css_class("suggested-action")
             btn.set_valign(Gtk.Align.CENTER)
-            btn.connect('clicked', self.on_install_kernel, kernel)
+            btn.connect("clicked", self.on_install_kernel, kernel)
             suffix_box.append(btn)
 
         row.add_suffix(suffix_box)
         return row
 
     def _show_kernel_details(self, kernel, is_active, is_default):
-        dialog = KernelDetailsDialog(self, kernel, is_active, is_default, self._on_set_default_kernel)
+        dialog = KernelDetailsDialog(
+            self, kernel, is_active, is_default, self._on_set_default_kernel
+        )
         dialog.present()
 
     def _on_set_default_kernel(self, kernel):
         # Set default bootloader kernel
-        cmd = ['pkexec', 'bootctl', 'set-default', f'{kernel.name}.conf']
+        cmd = ["pkexec", "bootctl", "set-default", f"{kernel.name}.conf"]
         try:
             res = subprocess.run(cmd, capture_output=True, timeout=10)
             if res.returncode == 0:
-                self.show_toast(_('Set {} as default boot kernel!').format(kernel.name))
+                self.show_toast(_("Set {} as default boot kernel!").format(kernel.name))
                 self.refresh_kernels()
             else:
                 # Try GRUB fallback
-                cmd_grub = ['pkexec', 'grub-set-default', kernel.name]
+                cmd_grub = ["pkexec", "grub-set-default", kernel.name]
                 subprocess.run(cmd_grub, timeout=10)
-                self.show_toast(_('Set {} as default boot kernel!').format(kernel.name))
+                self.show_toast(_("Set {} as default boot kernel!").format(kernel.name))
                 self.refresh_kernels()
         except Exception as e:
-            self.show_toast(_('Failed to set default kernel: {}').format(e))
+            self.show_toast(_("Failed to set default kernel: {}").format(e))
 
     def on_clean_orphans(self, button):
         dialog = OrphanCleanerDialog(self, self.kernels, self.refresh_kernels)
@@ -435,26 +455,26 @@ class MainWindow(Adw.ApplicationWindow):
 
     def on_install_kernel(self, button, kernel):
         dialog = Adw.AlertDialog.new(
-            _('Install {}?').format(kernel.name),
-            _('This will install {} version {} on your system.\n'
-              'The installation may take several minutes.').format(
-                kernel.name, kernel.version
-            ),
+            _("Install {}?").format(kernel.name),
+            _(
+                "This will install {} version {} on your system.\n"
+                "The installation may take several minutes."
+            ).format(kernel.name, kernel.version),
         )
-        dialog.add_response('cancel', _('Cancel'))
-        dialog.add_response('install', _('Install'))
-        dialog.set_response_appearance('install', Adw.ResponseAppearance.SUGGESTED)
-        dialog.set_default_response('cancel')
-        dialog.set_close_response('cancel')
+        dialog.add_response("cancel", _("Cancel"))
+        dialog.add_response("install", _("Install"))
+        dialog.set_response_appearance("install", Adw.ResponseAppearance.SUGGESTED)
+        dialog.set_default_response("cancel")
+        dialog.set_close_response("cancel")
         dialog.choose(self, None, self._on_install_response, kernel, button)
 
     def _on_install_response(self, dialog, result, kernel, button):
         try:
             response = dialog.choose_finish(result)
-            if response == 'install':
+            if response == "install":
                 button.set_sensitive(False)
-                button.set_label(_('Installing...'))
-                self.show_toast(_('Installing {}...').format(kernel.name))
+                button.set_label(_("Installing..."))
+                self.show_toast(_("Installing {}...").format(kernel.name))
                 self._show_terminal_dialog(kernel, True, button)
         except GLib.Error:
             pass
@@ -464,35 +484,35 @@ class MainWindow(Adw.ApplicationWindow):
 
         if installed_count <= 1:
             dialog = Adw.AlertDialog.new(
-                _('Cannot Remove Kernel'),
-                _('You must have at least one kernel installed on your system.'),
+                _("Cannot Remove Kernel"),
+                _("You must have at least one kernel installed on your system."),
             )
-            dialog.add_response('ok', _('OK'))
-            dialog.set_default_response('ok')
-            dialog.set_close_response('ok')
+            dialog.add_response("ok", _("OK"))
+            dialog.set_default_response("ok")
+            dialog.set_close_response("ok")
             dialog.choose(self, None, lambda *a: None)
             return
 
         dialog = Adw.AlertDialog.new(
-            _('Remove {}?').format(kernel.name),
-            _('This will remove {} version {} from your system.').format(
+            _("Remove {}?").format(kernel.name),
+            _("This will remove {} version {} from your system.").format(
                 kernel.name, kernel.version
             ),
         )
-        dialog.add_response('cancel', _('Cancel'))
-        dialog.add_response('remove', _('Remove'))
-        dialog.set_response_appearance('remove', Adw.ResponseAppearance.DESTRUCTIVE)
-        dialog.set_default_response('cancel')
-        dialog.set_close_response('cancel')
+        dialog.add_response("cancel", _("Cancel"))
+        dialog.add_response("remove", _("Remove"))
+        dialog.set_response_appearance("remove", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.set_default_response("cancel")
+        dialog.set_close_response("cancel")
         dialog.choose(self, None, self._on_remove_response, kernel, button)
 
     def _on_remove_response(self, dialog, result, kernel, button):
         try:
             response = dialog.choose_finish(result)
-            if response == 'remove':
+            if response == "remove":
                 button.set_sensitive(False)
-                button.set_label(_('Removing...'))
-                self.show_toast(_('Removing {}...').format(kernel.name))
+                button.set_label(_("Removing..."))
+                self.show_toast(_("Removing {}...").format(kernel.name))
                 self._show_terminal_dialog(kernel, False, button)
         except GLib.Error:
             pass
@@ -507,26 +527,24 @@ class MainWindow(Adw.ApplicationWindow):
     def _on_operation_complete(self, status, kernel, install, button):
         self.operation_in_progress = False
         button.set_sensitive(True)
-        button.set_label(_('Install') if install else _('Remove'))
+        button.set_label(_("Install") if install else _("Remove"))
 
         if status == 0:
             self.show_toast(
-                _('{} {} successfully').format(
+                _("{} {} successfully").format(
                     kernel.name,
-                    _('installed') if install else _('removed'),
+                    _("installed") if install else _("removed"),
                 )
             )
             kernel.installed = install
         elif status == -1:
             self.show_toast(
-                _('Failed to start {} operation').format(
-                    _('installation') if install else _('removal'),
+                _("Failed to start {} operation").format(
+                    _("installation") if install else _("removal"),
                 )
             )
         else:
-            self.show_toast(
-                _('Operation failed (exit code {})').format(status)
-            )
+            self.show_toast(_("Operation failed (exit code {})").format(status))
 
         self.refresh_kernels()
 
@@ -542,7 +560,7 @@ class MainWindow(Adw.ApplicationWindow):
             default_k = get_default_boot_kernel()
             GLib.idle_add(self._update_kernels, kernels, pkg, ver, default_k)
         except Exception as e:
-            GLib.idle_add(self.show_toast, _('Refresh failed: {}').format(e))
+            GLib.idle_add(self.show_toast, _("Refresh failed: {}").format(e))
 
     def _update_kernels(self, kernels, pkg, ver, default_k):
         scroll_val = 0
@@ -571,17 +589,17 @@ class MainWindow(Adw.ApplicationWindow):
 
     def on_refresh(self, button):
         self.refresh_kernels()
-    
+
     def on_compile_custom(self, button):
         dialog = CustomKernelDialog(self, self._on_custom_kernel_complete)
         dialog.present()
-    
+
     def _on_custom_kernel_complete(self, success):
         if success:
-            self.show_toast(_('Custom kernel compiled and installed successfully!'))
+            self.show_toast(_("Custom kernel compiled and installed successfully!"))
             self.refresh_kernels()
         else:
-            self.show_toast(_('Kernel compilation failed or was cancelled'))
+            self.show_toast(_("Kernel compilation failed or was cancelled"))
 
     def on_about(self, action, param):
         release_notes = _(
@@ -598,25 +616,23 @@ class MainWindow(Adw.ApplicationWindow):
         )
 
         about = Adw.AboutDialog(
-            application_name=_('Parch Kernel Manager'),
-            application_icon='com.parchlinux.kernelmanager',
-            developer_name=_('Parch GNU/Linux Team'),
-            version='1.1.0',
-            developers=['Parch Linux Developers'],
-            copyright='\u00a9 2026 Parch GNU/Linux',
+            application_name=_("Parch Kernel Manager"),
+            application_icon="com.parchlinux.kernelmanager",
+            developer_name=_("Parch GNU/Linux Team"),
+            version="1.1.0",
+            developers=["Parch Linux Developers"],
+            copyright="\u00a9 2026 Parch GNU/Linux",
             license_type=Gtk.License.AGPL_3_0,
-            website='https://parchlinux.com',
-            issue_url='https://github.com/parchlinux/pkm/issues',
+            website="https://parchlinux.com",
+            issue_url="https://github.com/parchlinux/pkm/issues",
         )
         try:
             about.set_release_notes(release_notes)
-            about.set_release_notes_version('1.1.0')
+            about.set_release_notes_version("1.1.0")
         except Exception:
             pass
 
         about.present(self)
-
-
 
     def on_close_request(self, window):
         if self._force_close:
@@ -624,15 +640,17 @@ class MainWindow(Adw.ApplicationWindow):
 
         if self.operation_in_progress:
             dialog = Adw.AlertDialog.new(
-                _('Operation in Progress'),
-                _('An install or remove operation is running.\n'
-                  'Closing will interrupt it.'),
+                _("Operation in Progress"),
+                _(
+                    "An install or remove operation is running.\n"
+                    "Closing will interrupt it."
+                ),
             )
-            dialog.add_response('cancel', _('Cancel'))
-            dialog.add_response('close', _('Close Anyway'))
-            dialog.set_response_appearance('close', Adw.ResponseAppearance.DESTRUCTIVE)
-            dialog.set_default_response('cancel')
-            dialog.set_close_response('cancel')
+            dialog.add_response("cancel", _("Cancel"))
+            dialog.add_response("close", _("Close Anyway"))
+            dialog.set_response_appearance("close", Adw.ResponseAppearance.DESTRUCTIVE)
+            dialog.set_default_response("cancel")
+            dialog.set_close_response("cancel")
             dialog.choose(self, None, self._on_confirm_close)
             return True
 
@@ -641,7 +659,7 @@ class MainWindow(Adw.ApplicationWindow):
     def _on_confirm_close(self, dialog, result):
         try:
             response = dialog.choose_finish(result)
-            if response == 'close':
+            if response == "close":
                 self._force_close = True
                 self.close()
         except GLib.Error:
